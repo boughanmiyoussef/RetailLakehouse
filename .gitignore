@@ -1,0 +1,40 @@
+# ============================================================
+# .gitignore - files Git must NEVER track
+# ============================================================
+
+# --- Python virtual environment (recreated from requirements) ---
+.venv/
+venv/
+
+# --- Python bytecode and caches ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Secrets: .env holds real passwords/tokens, so never commit it.
+# We commit .env.example (a safe template) instead.
+.env
+.env.example
+
+# --- Generated data: reproducible from code, and often large ---
+data/raw/
+data/processed/
+*.duckdb
+*.duckdb.wal
+*.parquet
+
+# --- dbt build artifacts ---
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+
+# --- Orchestrator runtime files (Dagster) ---
+.dagster/
+dagster_home/
+
+# --- Editor and OS files ---
+.vscode/
+.idea/
+.DS_Store
