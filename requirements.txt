@@ -1,0 +1,26 @@
+# ============================================================
+# requirements.txt - libraries RetailLakehouse needs to RUN
+# ============================================================
+
+# DuckDB: an embedded analytical database. It runs inside our Python
+# process (no server), stores data in one file, and is very light on RAM.
+duckdb
+
+# dbt-core: the transformation framework. We write SQL models and it
+# runs them in the right order, tests them, and documents them.
+dbt-core
+
+# dbt-duckdb: the adapter that lets dbt talk to DuckDB.
+dbt-duckdb
+
+# Faker: generates realistic fake names, addresses, dates, etc.
+# We use it to create synthetic retail data (customers, orders).
+faker
+
+# pandas: tables in Python. We use it while generating data
+# and in the dashboard.
+pandas
+
+# python-dotenv: loads settings from a local .env file so that
+# configuration is not hard-coded in the source code.
+python-dotenv
