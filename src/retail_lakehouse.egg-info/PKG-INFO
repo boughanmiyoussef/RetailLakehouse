@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: retail-lakehouse
+Version: 0.1.0
+Summary: Local, free, end-to-end retail analytics platform (DuckDB + dbt)
+Requires-Python: >=3.10

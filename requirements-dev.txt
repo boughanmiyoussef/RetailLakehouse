@@ -1,0 +1,15 @@
+# ============================================================
+# requirements-dev.txt - tools for DEVELOPING the project
+# ============================================================
+
+-r requirements.txt
+
+# pytest: runs our automated tests.
+pytest
+
+# ruff: a very fast linter and formatter. It catches bugs and
+# keeps the code style consistent.
+ruff
+
+# pre-commit: runs checks (like ruff) automatically before each commit.
+pre-commit

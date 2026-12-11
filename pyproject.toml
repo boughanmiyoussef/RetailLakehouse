@@ -1,0 +1,34 @@
+# ============================================================
+# pyproject.toml - project metadata and tool configuration
+# ============================================================
+
+[build-system]
+# setuptools is the tool that "builds" (installs) our package.
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retail-lakehouse"
+version = "0.1.0"
+description = "Local, free, end-to-end retail analytics platform (DuckDB + dbt)"
+requires-python = ">=3.10"
+# Runtime dependencies stay in requirements.txt, so we don't repeat them here.
+
+[tool.setuptools.packages.find]
+# Our code lives under src/ (the "src layout"). This prevents accidentally
+# importing the local folder instead of the installed package.
+where = ["src"]
+
+[tool.pytest.ini_options]
+# Where pytest looks for tests, and a quieter output format.
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+# Maximum characters per line.
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# E/F = core errors, I = import sorting, B = likely bugs, UP = modern syntax.
+select = ["E", "F", "I", "B", "UP"]
