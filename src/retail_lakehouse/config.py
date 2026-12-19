@@ -11,15 +11,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-# python-dotenv reads key=value lines from a .env file and puts them
-# into the process environment (os.environ).
 from dotenv import load_dotenv
 
-# This file is  <root>/src/retail_lakehouse/config.py
-#   parents[0] = retail_lakehouse, parents[1] = src, parents[2] = <root>
 PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
 
-# Load <root>/.env if it exists. If it doesn't, we simply use the defaults below.
 load_dotenv(PROJECT_ROOT / ".env")
 
 
@@ -43,6 +38,7 @@ class Settings:
     n_products: int
     n_orders: int
     random_seed: int
+    olist_dir: Path = PROJECT_ROOT / "data" / "external" / "olist"
 
 
 def load_settings() -> Settings:
@@ -54,6 +50,7 @@ def load_settings() -> Settings:
         n_products=int(os.getenv("N_PRODUCTS", "200")),
         n_orders=int(os.getenv("N_ORDERS", "20000")),
         random_seed=int(os.getenv("RANDOM_SEED", "42")),
+        olist_dir=_resolve(os.getenv("OLIST_DIR", "data/external/olist")),
     )
 
 

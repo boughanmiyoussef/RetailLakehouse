@@ -1,0 +1,18 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Parquet files created by ingest.py from the Olist CSV dataset."
+    meta:
+      # {name} is replaced by each table's name below.
+      external_location: "data/raw/{name}.parquet"
+    tables:
+      - name: customers
+      - name: geolocation
+      - name: order_items
+      - name: order_payments
+      - name: order_reviews
+      - name: orders
+      - name: products
+      - name: sellers
+      - name: category_translation

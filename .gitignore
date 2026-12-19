@@ -1,7 +1,3 @@
-# ============================================================
-# .gitignore - files Git must NEVER track
-# ============================================================
-
 # --- Python virtual environment (recreated from requirements) ---
 .venv/
 venv/
@@ -37,4 +33,4 @@ dagster_home/
 # --- Editor and OS files ---
 .vscode/
 .idea/
-.DS_Store
+.DS_Storedata/external/
