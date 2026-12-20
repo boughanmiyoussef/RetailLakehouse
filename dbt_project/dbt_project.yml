@@ -1,7 +1,9 @@
+# dbt_project.yml - the main dbt config: project name, folders, defaults.
 name: retail_lakehouse
 version: "0.1.0"
 config-version: 2
 
+# Which profile in profiles.yml to use (the database connection).
 profile: retail_lakehouse
 
 model-paths: ["models"]
@@ -14,5 +16,10 @@ clean-targets: ["target", "dbt_packages"]
 models:
   retail_lakehouse:
     bronze:
+      # Raw layer: data exactly as received, plus audit columns.
       +schema: bronze
+      +materialized: table
+    silver:
+      # Clean layer: typed, validated, deduplicated.
+      +schema: silver
       +materialized: table
