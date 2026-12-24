@@ -1,6 +1,6 @@
 """Small anonymous snapshot of the gold layer, used by the public demo.
 
-The full warehouse cannot be published (the real CSVs are not redistributed and are
+The full lakehouse cannot be published (the real CSVs are not redistributed and are
 large). This module exports only the columns the dashboard charts use, with no
 order, customer, product or seller IDs, and loads them back.
 
@@ -15,10 +15,13 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from retail_lakehouse.config import PROJECT_ROOT, settings
+from retail_lakehouse.config import PROJECT_ROOT
+from retail_lakehouse.queries import connect_gold
 
+# Folder committed to Git (the .gitignore has an exception for it).
 SNAPSHOT_DIR: Path = PROJECT_ROOT / "demo_data"
 
+# Only the columns the charts need. No identifiers on purpose.
 ORDERS_SQL = """
     select
         o.order_date,
@@ -57,17 +60,15 @@ def export_snapshot(db_path: Path | None = None, out_dir: Path | None = None) ->
 
     Raises FileNotFoundError if the warehouse has not been built yet.
     """
-    path = Path(db_path) if db_path else settings.duckdb_path
+    con = connect_gold(db_path)  # read-only: we never change the warehouse
     out = Path(out_dir) if out_dir else SNAPSHOT_DIR
-    if not path.exists():
-        raise FileNotFoundError(f"Warehouse not found at {path}. Run the dbt pipeline first.")
     out.mkdir(parents=True, exist_ok=True)
 
     counts: dict[str, int] = {}
-    con = duckdb.connect(str(path), read_only=True)
     try:
         for name, sql in (("orders", ORDERS_SQL), ("items", ITEMS_SQL)):
             target = out / f"{name}.parquet"
+            # ZSTD compression keeps the files small enough to commit.
             con.execute(f"COPY ({sql}) TO '{_sql_path(target)}' (FORMAT PARQUET, COMPRESSION ZSTD)")
             rows = con.execute(f"select count(*) from read_parquet('{_sql_path(target)}')")
             counts[name] = int(rows.fetchall()[0][0])
@@ -97,6 +98,7 @@ def _read(name: str, snapshot_dir: Path | None) -> pd.DataFrame:
 def load_orders_snapshot(snapshot_dir: Path | None = None) -> pd.DataFrame:
     """Order-level snapshot, same column names the dashboard uses."""
     df = _read("orders", snapshot_dir)
+    # Undelivered orders have NULL delivery fields, so coerce to numbers (NaN).
     for col in ["review_score", "delivery_days", "is_late"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     return df
