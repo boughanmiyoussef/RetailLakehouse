@@ -9,18 +9,17 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 
-# --- Secrets: .env holds real passwords/tokens, so never commit it.
-# We commit .env.example (a safe template) instead.
+# --- Secrets: .env holds real local settings, so never commit it.
+# We DO commit .env.example (a safe template) so people can copy it.
 .env
-.env.example
 
-# --- Generated data: reproducible from code, and often large ---
+# --- Generated and downloaded data: reproducible from code, and often large ---
 data/raw/
 data/processed/
+data/external/
 *.duckdb
 *.duckdb.wal
 *.parquet
-data/external/
 
 # --- dbt build artifacts ---
 dbt_project/target/
@@ -34,4 +33,4 @@ dagster_home/
 # --- Editor and OS files ---
 .vscode/
 .idea/
-.DS_Storedata/external/
+.DS_Store
