@@ -1,3 +1,5 @@
+# profiles.yml - how dbt connects to the database. No secrets here:
+# everything is a local file, so this file is safe to commit.
 retail_lakehouse:
   target: dev
   outputs:
@@ -5,3 +7,10 @@ retail_lakehouse:
       type: duckdb
       path: data/retail.duckdb
       threads: 2
+      extensions:
+        - ducklake
+      attach:
+        - path: "ducklake:data/lakehouse.ducklake"
+          alias: lake
+          options:
+            data_path: data/lake/
