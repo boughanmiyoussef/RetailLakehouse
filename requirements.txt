@@ -24,3 +24,7 @@ pandas
 # python-dotenv: loads settings from a local .env file so that
 # configuration is not hard-coded in the source code.
 python-dotenv
+
+streamlit
+
+plotly
