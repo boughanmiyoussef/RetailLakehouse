@@ -34,3 +34,6 @@ dagster_home/
 .vscode/
 .idea/
 .DS_Store
+
+# --- Exception: the small anonymous demo snapshot IS committed ---
+!demo_data/*.parquet
