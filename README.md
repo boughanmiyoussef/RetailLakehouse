@@ -1,19 +1,21 @@
-# RetailLakehouse: End-to-End Analytics Platform on Real E-Commerce Data
+# RetailLakehouse: End-to-End Lakehouse Analytics Platform on Real E-Commerce Data
 
 ![CI](https://github.com/boughanmiyoussef/RetailLakehouse/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
-![DuckDB](https://img.shields.io/badge/DuckDB-warehouse-yellow)
+![DuckDB](https://img.shields.io/badge/DuckDB-engine-yellow)
+![DuckLake](https://img.shields.io/badge/DuckLake-lakehouse-teal)
 ![dbt](https://img.shields.io/badge/dbt-medallion-orange)
 ![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-red)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## 📌 Project Overview
 
-**Live demo:** [retaillakehouse.onrender.com](https://retaillakehouse.onrender.com) *(free tier: the first load after a quiet period can take about a minute while the service wakes up)*
+**Live demo:** [retaillakehouse.onrender.com](https://retaillakehouse.onrender.com)
+*(free tier: the first load after a quiet period can take about a minute while the service wakes up)*
 
-RetailLakehouse is a complete, local, 100% free analytics platform built on the real **Olist Brazilian e-commerce dataset** (about 100,000 orders, 2016-2018). It loads 9 raw CSV files into Parquet and DuckDB, transforms them with dbt through a **bronze → silver → gold (medallion)** architecture into a star schema, validates every layer with automated tests, and serves the results in an interactive Streamlit dashboard.
+RetailLakehouse is a complete, local, 100% free analytics platform built on the real **Olist Brazilian e-commerce dataset** (about 100,000 orders, 2016-2018). It loads 9 raw CSV files into Parquet, transforms them with dbt through a **bronze → silver → gold (medallion)** architecture into a star schema, and stores every layer in a **DuckLake lakehouse**: open Parquet files plus a metadata catalog that records every snapshot, which enables time travel. Every layer is validated by automated tests, and the results are served in an interactive Streamlit dashboard.
 
-The project was engineered for **resource-constrained hardware** (8 GB RAM, dual-core CPU, no GPU) and uses no cloud account and no paid service. It covers the full data lifecycle: ingestion, cleaning, modeling, testing, automation (CI), visualization, and deployment.
+The project was engineered for **resource-constrained hardware** (8 GB RAM, dual-core CPU, no GPU) and uses no cloud account and no paid service. It covers the full data lifecycle: ingestion, cleaning, modeling, lakehouse storage, testing, automation (CI), visualization, and deployment.
 
 ![Sales tab](docs/dashboard_sales.png)
 ![Delivery tab](docs/dashboard_delivery.png)
@@ -25,11 +27,12 @@ Late deliveries are expensive: orders delivered after the promised date average 
 ## 🚀 Key Features
 
 - **Real data, real problems:** the pipeline handles genuine data issues found in Olist (see the table below), not artificial ones.
+- **Lakehouse storage with DuckLake:** bronze, silver and gold tables are stored as Parquet files tracked by a metadata catalog, with snapshots and time travel.
 - **Medallion architecture:** raw data is preserved in bronze, cleaned and typed in silver, and modeled as a star schema in gold.
 - **Two fact tables at the right grain:** one row per order line for revenue analysis, and one row per order for payment, review and delivery metrics.
 - **Layered data quality:** 68 dbt tests (generic and custom), including reconciliation tests that prove the fact tables match silver exactly.
 - **CI on every push:** lint, unit tests and the full dbt pipeline run on GitHub Actions using a small synthetic sample, so no real data is needed in the repository.
-- **Interactive dashboard:** KPIs, filters, and two tabs (Sales, Delivery and satisfaction) served through a read-only database connection.
+- **Interactive dashboard:** KPIs, filters, and two tabs (Sales, Delivery and satisfaction) served through a read-only connection to the lake.
 - **Live demo on a free tier:** a small anonymous snapshot of the gold layer (no identifiers) lets the dashboard run on Render without the real dataset.
 
 ## 🏗 Architecture & Design
@@ -37,13 +40,13 @@ Late deliveries are expensive: orders delivered after the promised date average 
 ```mermaid
 flowchart LR
     A[Olist CSV files<br/>9 files] -->|ingest.py| B[(Raw Parquet<br/>data/raw)]
-    B --> C[Bronze<br/>raw text + audit columns]
+    B -->|dbt| C[Bronze<br/>raw text + audit columns]
     C --> D[Silver<br/>typed, cleaned, deduplicated]
     D --> E[Gold<br/>star schema]
-    E --> F[Streamlit dashboard<br/>local, full warehouse]
+    E --> F[Streamlit dashboard<br/>local, reads the lake]
     E -->|snapshot.py| G[(demo_data<br/>anonymous snapshot)]
     G --> H[Streamlit dashboard<br/>live demo on Render]
-    subgraph DuckDB + dbt
+    subgraph DuckLake lakehouse
         C
         D
         E
@@ -58,6 +61,8 @@ flowchart LR
 | **Bronze** | Raw tables plus `_loaded_at` and `_source` | No cleaning |
 | **Silver** | 8 cleaned, typed tables | `try_cast` typing, normalized text, English categories, review deduplication, delivery metrics |
 | **Gold** | `dim_customers`, `dim_products`, `dim_sellers`, `dim_date`, `fct_order_items`, `fct_orders` | Star schema ready for analysis |
+
+All three dbt layers are stored in the DuckLake catalog `lake`.
 
 ### Star schema
 
@@ -82,13 +87,48 @@ flowchart LR
 | Column typos (`product_name_lenght`) | Renamed in silver |
 | Zip codes with leading zeros | Stored as text |
 
+## 🏞 Lakehouse Layer (DuckLake)
+
+[DuckLake](https://ducklake.select) is an open lakehouse table format built into DuckDB. Table data is stored as **Parquet files** (`data/lake/`), while a **metadata catalog** (`data/lakehouse.ducklake`) records every change as a snapshot. dbt writes the whole medallion into it through the dbt-duckdb adapter:
+
+```yaml
+# dbt_project/profiles.yml
+extensions:
+  - ducklake
+attach:
+  - path: "ducklake:data/lakehouse.ducklake"
+    alias: lake
+    options:
+      data_path: data/lake/
+```
+
+Every `dbt run` creates new snapshots, so any table can be queried **as of an earlier version** (time travel):
+
+```sql
+select count(*) from lake.gold.fct_orders at (version => 69);
+```
+
+`scripts/lake_demo.py` lists the schemas and snapshots and counts the rows of `fct_orders` at each of the latest versions. Example output after two full `dbt run`s:
+
+```text
+schemas in the lake: ['bronze', 'gold', 'silver']
+snapshots: 73
+  v69 (11:53:38): 99,441 rows in fct_orders
+  v70 (11:53:38): 99,441 rows in fct_orders
+  v71 (11:53:38): 99,441 rows in fct_orders
+  v72 (11:53:38): 99,441 rows in fct_orders
+```
+
+The dashboard attaches the lake **read-only**, so it can never modify the data.
+
 ## 🧰 Tech Stack
 
 | Purpose | Tool |
 |---|---|
 | Language | Python 3.12, SQL |
 | Ingestion | DuckDB (CSV to Parquet) |
-| Warehouse | DuckDB |
+| Query engine | DuckDB |
+| Lakehouse table format | DuckLake (Parquet files + metadata catalog) |
 | Transformation and tests | dbt-core, dbt-duckdb |
 | Dashboard | Streamlit, Plotly |
 | Code quality | pytest, ruff |
@@ -112,6 +152,7 @@ This project uses the **Brazilian E-Commerce Public Dataset by Olist** (Kaggle, 
 - Git
 - Linux, macOS, or Windows (WSL recommended)
 - About 1 GB of free RAM
+- Internet access on the first run, so DuckDB can download the DuckLake extension once
 
 ### Installation
 
@@ -128,6 +169,8 @@ cp .env.example .env
 ```
 
 ## 🏃 Usage Guide
+
+Run every command from the repository root, because the lake paths are relative.
 
 ### 1. Download the dataset
 
@@ -154,17 +197,23 @@ dbt run  --project-dir dbt_project --profiles-dir dbt_project
 dbt test --project-dir dbt_project --profiles-dir dbt_project
 ```
 
-Always run `dbt run` before `dbt test`. The tests read the tables that `run` builds.
+Always run `dbt run` before `dbt test`. The tests read the tables that `run` builds. The lakehouse files (`data/lakehouse.ducklake` and `data/lake/`) are generated and git-ignored.
 
-### 3. Launch the dashboard
+### 3. Explore the lakehouse
+
+```bash
+python scripts/lake_demo.py
+```
+
+### 4. Launch the dashboard
 
 ```bash
 streamlit run app/dashboard.py
 ```
 
-Open `http://localhost:8501`. The dashboard reads the full warehouse when it exists. If no warehouse is found, it falls back to the snapshot in `demo_data/` and shows a "Demo mode" banner.
+Open the local URL that Streamlit prints (usually `http://localhost:8501`). The dashboard reads the lake when it exists. If no lake is found, it falls back to the snapshot in `demo_data/` and shows a "Demo mode" banner.
 
-### 4. Try it without downloading the real data
+### 5. Try it without downloading the real data
 
 A small synthetic sample with the same files and columns is included for testing:
 
@@ -175,28 +224,29 @@ dbt run  --project-dir dbt_project --profiles-dir dbt_project
 dbt test --project-dir dbt_project --profiles-dir dbt_project
 ```
 
-### 5. Regenerate the demo snapshot
+### 6. Regenerate the demo snapshot
 
-After rebuilding the warehouse, export a fresh anonymous snapshot:
+After rebuilding the lake, export a fresh anonymous snapshot:
 
 ```bash
 python -m retail_lakehouse.snapshot
 ```
 
-### 6. Developer commands
+### 7. Developer commands
 
 ```bash
 pytest            # 15 unit tests
 ruff check .      # style and bug checks
 ```
 
-### 7. Configuration (`.env`)
+### 8. Configuration (`.env`)
 
 | Variable | Default | Description |
 |---|---|---|
-| `DUCKDB_PATH` | `data/retail.duckdb` | Warehouse file location |
 | `RAW_DATA_DIR` | `data/raw` | Where Parquet files are written |
 | `OLIST_DIR` | `data/external/olist` | Where the downloaded CSV files are |
+
+The lake location is set in `dbt_project/profiles.yml`.
 
 ## 📊 Results & Metrics
 
@@ -218,9 +268,10 @@ ruff check .      # style and bug checks
 
 | Check | Result |
 |---|---|
-| dbt models built | 23 (9 bronze, 8 silver, 6 gold) |
+| dbt models built | 23 (9 bronze, 8 silver, 6 gold), all stored in the lake |
 | dbt data tests | 68 passing |
 | Python unit tests | 15 passing |
+| Lake snapshots after two full runs | 73 |
 | Geolocation reduction | 1,000,163 → 19,015 rows |
 | Reviews kept after deduplication | 99,224 of 99,224 |
 
@@ -256,11 +307,11 @@ Revenue means item prices (freight excluded) of orders that were not canceled or
 
 ## 🔁 Continuous Integration
 
-Every push runs on GitHub Actions: lint, unit tests, then the entire pipeline (sample data → ingest → `dbt run` → `dbt test`). The real dataset cannot be committed because of its license and size, so CI uses a small, seeded synthetic dataset with the exact file and column names of the real one. **Real data is used for analysis; synthetic data is used only to test the pipeline.**
+Every push runs on GitHub Actions: lint, unit tests, then the entire pipeline (sample data → ingest → `dbt run` → `dbt test`), including the DuckLake lakehouse. The real dataset cannot be committed because of its license and size, so CI uses a small, seeded synthetic dataset with the exact file and column names of the real one. **Real data is used for analysis; synthetic data is used only to test the pipeline.**
 
 ## ☁️ Deployment
 
-The live demo runs on **Render's free tier** as a Python web service. The full warehouse and the real CSV files are not published, so the app reads a small anonymous snapshot (`demo_data/`) when no warehouse is found.
+The live demo runs on **Render's free tier** as a Python web service. The lake and the real CSV files are not published, so the app reads a small anonymous snapshot (`demo_data/`) when no lake is found.
 
 | Setting | Value |
 |---|---|
@@ -279,11 +330,11 @@ RetailLakehouse/
 ├── app/
 │   ├── dashboard.py             # Streamlit dashboard (UI only)
 │   └── requirements.txt         # Light dependencies for the deployed app
-├── data/                        # Downloaded and generated data (git-ignored)
+├── data/                        # Downloaded data, raw Parquet and the lake (git-ignored)
 ├── demo_data/                   # Anonymous snapshot for the live demo
 ├── dbt_project/
-│   ├── dbt_project.yml          # dbt configuration
-│   ├── profiles.yml             # DuckDB connection
+│   ├── dbt_project.yml          # dbt configuration (all layers go to the lake)
+│   ├── profiles.yml             # DuckDB connection + DuckLake attachment
 │   ├── macros/                  # Custom schema naming (bronze/silver/gold)
 │   ├── models/
 │   │   ├── bronze/              # Raw layer + sources
@@ -291,10 +342,12 @@ RetailLakehouse/
 │   │   └── gold/                # Star schema
 │   └── tests/                   # Singular data tests
 ├── docs/                        # Screenshots
+├── scripts/
+│   └── lake_demo.py             # Snapshots and time travel on the lake
 ├── src/retail_lakehouse/
 │   ├── config.py                # Central settings (.env aware)
 │   ├── ingest.py                # CSV to Parquet
-│   ├── queries.py               # Read-only SQL for the dashboard
+│   ├── queries.py               # Read-only SQL on the lake for the dashboard
 │   ├── sample_data.py           # Synthetic Olist-shaped sample for CI
 │   └── snapshot.py              # Anonymous snapshot export and loader
 ├── tests/                       # pytest unit tests
@@ -309,24 +362,24 @@ RetailLakehouse/
 
 ## 🧠 Design Decisions
 
-- **DuckDB instead of a server database:** no service to run, very light on RAM, and fast for analytical queries on a laptop.
+- **DuckDB as the engine, DuckLake as the table format:** no server to run, very light on RAM, and the data stays in open Parquet files with snapshot history.
 - **All columns stay text in raw and bronze:** the raw layer never alters data. Types are applied in silver with `try_cast`, so one bad value becomes `NULL` instead of crashing the build.
 - **Two fact tables:** payments and reviews live at the order grain. Aggregating them per order before joining prevents row multiplication and double-counted money.
 - **`is_revenue` flag:** canceled and unavailable orders stay in the facts, and the dashboard decides whether to include them.
 - **Reconciliation tests:** the fact tables must match silver row counts and totals exactly.
 - **Real data for analysis, synthetic data for CI:** tests never depend on a download, and results never come from fake data.
-- **Anonymous snapshot for the live demo:** only the columns the charts use are exported, with all identifiers removed, so the public app needs neither the full dataset nor a database.
+- **Anonymous snapshot for the live demo:** only the columns the charts use are exported, with all identifiers removed, so the public app needs neither the full dataset nor the lake.
 - **dbt flags after the subcommand:** `dbt run --project-dir ...` works across dbt versions.
 - **SQL in `src/`, not in the UI file:** the logic stays testable and reusable.
-- **Read-only database connection** in the dashboard.
+- **Read-only lake connection** in the dashboard.
 
 ## ⚠️ Limitations
 
 - Olist is a **2016-2018 sample from one Brazilian marketplace**, anonymized, so results describe that dataset and not retail in general.
 - It runs on **one machine** at a scale of about 100,000 orders. It demonstrates design and engineering practices, not big-data scale.
-- It is a **warehouse with a medallion layout over Parquet files**. A full lakehouse would add a table format such as Apache Iceberg or Delta Lake.
+- **DuckLake is newer and less widespread than Apache Iceberg or Delta Lake**, so fewer external tools can read it. The metadata catalog is a local DuckDB file, which suits one user. Several users would need a shared catalog database.
 - Revenue excludes freight and ignores currency effects and inflation.
-- The live demo runs on a free tier, so it sleeps when idle, and it shows a snapshot rather than the full warehouse.
+- The live demo runs on a free tier, so it sleeps when idle, and it shows a snapshot rather than the lake.
 
 ## 📄 License
 
@@ -335,6 +388,7 @@ Code: MIT License. Data: Olist dataset under CC BY-NC-SA 4.0. The full dataset i
 ## 👤 Author
 
 **Youssef Boughanmi**
+
 - Email: yussefboughanmy@gmail.com
 - Phone: +216 26 068 101
 - LinkedIn: [linkedin.com/in/youssef-boughanmi-4990222a0](https://linkedin.com/in/youssef-boughanmi-4990222a0)
