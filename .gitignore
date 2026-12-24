@@ -13,6 +13,7 @@ __pycache__/
 # We DO commit .env.example (a safe template) so people can copy it.
 .env
 
+
 # --- Generated and downloaded data: reproducible from code, and often large ---
 data/raw/
 data/processed/
@@ -37,3 +38,11 @@ dagster_home/
 
 # --- Exception: the small anonymous demo snapshot IS committed ---
 !demo_data/*.parquet
+
+
+# --- DuckLake lakehouse: metadata catalog and Parquet data files (rebuilt by dbt) ---
+*.ducklake
+*.ducklake.*
+data/lake/
+
+*.egg-info/

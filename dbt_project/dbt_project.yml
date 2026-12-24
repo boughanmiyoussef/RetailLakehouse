@@ -3,6 +3,7 @@ name: retail_lakehouse
 version: "0.1.0"
 config-version: 2
 
+# Which profile in profiles.yml to use (the database connection).
 profile: retail_lakehouse
 
 model-paths: ["models"]
@@ -14,6 +15,7 @@ clean-targets: ["target", "dbt_packages"]
 
 models:
   retail_lakehouse:
+    +database: lake
     bronze:
       +schema: bronze
       +materialized: table
